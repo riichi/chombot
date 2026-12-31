@@ -81,11 +81,40 @@ impl ChombotBase {
             TileStyle::MartinPersson => Box::new(&*MARTIN_PERSSON_TILE_SET),
         };
 
-        let hand = HandParser::parse(hand)?;
+        let hand = HandParser::parse(hand).or_else(|err| {
+            // The parser accepts '?' as a face-down tile, even inside a run like 1?3m.
+            let recovered = hand.replace(|c: char| !"0123456789mpszESWNwgr?*'_".contains(c), "?");
+            HandParser::parse(&recovered).map_err(|_| err)
+        })?;
         Ok(RasterRenderer::render(
             &hand,
             &tile_set,
             RenderOptions::default(),
         )?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unexpected_symbols_render_as_placeholders() {
+        for (input, expected) in [
+            ("1x3m_E💥S", "1?3m_E?S"),
+            ("!2p", "?2p"),
+            ("123s#", "123s?"),
+        ] {
+            let render = |hand| ChombotBase::render_hand(hand, &TileStyle::Yellow).unwrap();
+            assert_eq!(render(input), render(expected));
+        }
+    }
+
+    #[test]
+    fn invalid_tile_values_are_still_errors() {
+        assert!(matches!(
+            ChombotBase::render_hand("8z", &TileStyle::Yellow),
+            Err(ChombotBaseError::HandParserError(_))
+        ));
     }
 }
