@@ -1,4 +1,4 @@
-FROM rust:1.100.0 AS builder
+FROM rust:1.101.0 AS builder
 
 RUN USER=root cargo new --bin chombot
 
